@@ -102,7 +102,7 @@ final class LCDPController: NSObject, ObservableObject {
     }
 
     private func managerObject() -> AnyObject? {
-        if let shared = LCDockDockManagerShared() { return shared }
+        if let shared = LCDockDockManagerShared() { return shared as AnyObject }
         guard let cls = managerClass() else { return nil }
         let sel = Selector(("shared"))
         guard (cls as AnyObject).responds(to: sel) else { return nil }
