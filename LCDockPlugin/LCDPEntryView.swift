@@ -9,19 +9,16 @@ struct LCDPEntryButton: View {
             controller.openSettings()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(.blue)
                 Text("Dock 与星点")
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundColor(.primary)
                 Spacer(minLength: 4)
                 Text("已加载 · \(controller.items.count) 任务")
-                    .font(.system(size: 12))
+                    .font(.system(size: 13))
                     .foregroundColor(.secondary)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color(uiColor: .tertiaryLabel))
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,13 +26,10 @@ struct LCDPEntryButton: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color(uiColor: .secondarySystemGroupedBackground))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.blue.opacity(0.28), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 4)
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityIdentifier("lcdock.plugin.entry")
     }
 }

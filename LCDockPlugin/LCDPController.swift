@@ -29,6 +29,9 @@ final class LCDPController: NSObject, ObservableObject {
     private var entryWindow: UIWindow?
     private var host: UIHostingController<AnyView>?
     private var entryHost: UIHostingController<AnyView>?
+    private var settingsHost: UIHostingController<AnyView>?
+    private var lastEntryFrame: CGRect = .zero
+    private var lastEntryVisible: Bool?
     private var timer: Timer?
     private var started = false
     private var settingsPresented = false
@@ -54,7 +57,7 @@ final class LCDPController: NSObject, ObservableObject {
         guard !started else { return }
         started = true
         LCDockNSLog("[LCDock] plugin started in host")
-        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.tick()
         }
         if let timer { RunLoop.main.add(timer, forMode: .common) }
@@ -439,16 +442,67 @@ final class LCDPController: NSObject, ObservableObject {
         // The entry belongs to LiveContainer's own Settings tab only.
         let visible = isSettingsTabSelected()
         guard let entryWindow, let entryHost else { return }
-        entryWindow.isHidden = !visible
-        guard visible else { return }
-        let screen = scene.screen.bounds
-        let size = CGSize(width: min(286, screen.width - 32), height: 50)
-        let safeBottom = hostWindow?.safeAreaInsets.bottom ?? 0
-        let frame = CGRect(x: (screen.width - size.width) / 2,
-                           y: screen.height - safeBottom - size.height - 92,
-                           width: size.width, height: size.height)
-        entryWindow.frame = frame
-        entryHost.view.frame = CGRect(origin: .zero, size: size)
+        if lastEntryVisible != visible {
+            lastEntryVisible = visible
+            entryWindow.isHidden = !visible
+        }
+        guard visible, let window = hostWindow else { return }
+        let bounds = window.bounds
+        let width = max(200, bounds.width - 32)
+        let size = CGSize(width: width, height: 52)
+        var y: CGFloat
+        if let row = findSettingsRow(containing: ["多任务", "Multitasking", "多工"]) {
+            // Sit directly under the Multitasking row (covering its footer),
+            // matching the native inset-grouped settings card geometry.
+            y = row.maxY + 10
+        } else {
+            let safeBottom = window.safeAreaInsets.bottom
+            y = bounds.height - safeBottom - size.height - 92
+        }
+        let frame = CGRect(x: 16, y: y, width: width, height: size.height)
+        if abs(frame.minY - lastEntryFrame.minY) > 0.5 ||
+            abs(frame.width - lastEntryFrame.width) > 0.5 ||
+            abs(frame.height - lastEntryFrame.height) > 0.5 {
+            lastEntryFrame = frame
+            entryWindow.frame = frame
+            entryHost.view.frame = CGRect(origin: .zero, size: frame.size)
+        }
+    }
+
+    private func matchingText(_ view: UIView) -> String? {
+        if let text = (view as? UILabel)?.text, !text.isEmpty { return text }
+        if let text = (view as? UIButton)?.currentTitle, !text.isEmpty { return text }
+        if let text = view.accessibilityLabel, !text.isEmpty { return text }
+        return nil
+    }
+
+    private func findSettingsRow(in view: UIView, containing titles: [String], depth: Int = 0) -> CGRect? {
+        guard depth < 24 else { return nil }
+        if let text = matchingText(view),
+           titles.contains(where: { text == $0 || text.hasPrefix($0 + " ") }) {
+            let frame = view.convert(view.bounds, to: nil)
+            if frame.width > 0 && frame.height > 0 && frame.minY > 0 && frame.minY < UIScreen.main.bounds.height {
+                return frame
+            }
+        }
+        if let elements = view.accessibilityElements as? [AnyObject] {
+            for case let element as UIAccessibilityElement in elements {
+                guard let label = element.accessibilityLabel else { continue }
+                if titles.contains(where: { label == $0 || label.hasPrefix($0 + " ") }) {
+                    let frame = element.accessibilityFrame
+                    if frame.width > 0 && frame.height > 0 { return frame }
+                }
+            }
+        }
+        for sub in view.subviews {
+            if let frame = findSettingsRow(in: sub, containing: titles, depth: depth + 1) { return frame }
+        }
+        return nil
+    }
+
+    private func findSettingsRow(containing titles: [String]) -> CGRect? {
+        guard let root = hostWindow?.rootViewController?.view else { return nil }
+        return findSettingsRow(in: root, containing: titles)
     }
 
     func openSettings() {
@@ -457,16 +511,35 @@ final class LCDPController: NSObject, ObservableObject {
         entryWindow?.isHidden = true
         let root = AnyView(NavigationStack { LCDPSettingsView(onClose: { [weak self] in self?.closeSettings() }) })
         let host = UIHostingController(rootView: root)
+        settingsHost = host
         host.modalPresentationStyle = .pageSheet
         if let presentation = host.sheetPresentationController {
             presentation.detents = [.large()]
             presentation.prefersGrabberVisible = true
         }
-        LCDockPresentController(host)
+        DispatchQueue.main.async { [weak self, weak host] in
+            guard let self, let host else { return }
+            var presenter = self.hostWindow?.rootViewController
+            while let next = presenter?.presentedViewController, !next.isBeingDismissed {
+                presenter = next
+            }
+            guard let presenter else {
+                self.settingsPresented = false
+                self.settingsHost = nil
+                return
+            }
+            presenter.present(host, animated: true) { [weak self] in
+                if host.presentingViewController == nil {
+                    self?.settingsPresented = false
+                    self?.settingsHost = nil
+                }
+            }
+        }
     }
 
     func closeSettings() {
-        LCDockDismissPresentedController()
+        settingsHost?.dismiss(animated: true)
+        settingsHost = nil
         settingsPresented = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.refreshSettingsEntry() }
     }
