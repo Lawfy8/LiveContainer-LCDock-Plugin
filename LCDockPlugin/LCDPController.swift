@@ -136,18 +136,16 @@ final class LCDPController: NSObject, ObservableObject {
     private func readSnapshots() -> [String: RunningSnapshot] {
         guard let manager = managerObject() else { return [:] }
         var apps: [AnyObject] = []
-        if let bridged = LCDockDockManagerApps(manager) {
-            apps = bridged.map { $0 as AnyObject }
-        }
-        if apps.isEmpty {
-            let mirror = Mirror(reflecting: manager)
-            if let appsChild = mirror.children.first(where: { ($0.label ?? "").contains("apps") }),
-               let found = extractArray(appsChild.value) {
-                apps = found
-            } else {
-                for child in mirror.children {
-                    if let found = extractArray(child.value) { apps = found; break }
-                }
+        // Do NOT call KVC valueForKey:@"apps" here: Swift @Published is a
+        // non-Objective-C struct and can crash KVC. Mirror is read-only and
+        // safe for this property wrapper.
+        let mirror = Mirror(reflecting: manager)
+        if let appsChild = mirror.children.first(where: { ($0.label ?? "").contains("apps") }),
+           let found = extractArray(appsChild.value) {
+            apps = found
+        } else {
+            for child in mirror.children {
+                if let found = extractArray(child.value) { apps = found; break }
             }
         }
         var result: [String: RunningSnapshot] = [:]
@@ -156,9 +154,7 @@ final class LCDPController: NSObject, ObservableObject {
             var uuid = ""
             var name = ""
             if let value = child(object, label: "appUUID") as? String { uuid = value }
-            if uuid.isEmpty, let value = object.value(forKey: "appUUID") as? String { uuid = value }
             if let value = child(object, label: "appName") as? String { name = value }
-            if name.isEmpty, let value = object.value(forKey: "appName") as? String { name = value }
             guard !uuid.isEmpty else { continue }
             let info = unwrap(child(object, label: "appInfo")) as? NSObject
             let view = unwrap(child(object, label: "view")) as? UIView
@@ -353,8 +349,11 @@ final class LCDPController: NSObject, ObservableObject {
         if let elements = view.accessibilityElements as? [AnyObject] {
             for element in elements {
                 if let object = element as? NSObject {
-                    if let label = object.value(forKey: "accessibilityLabel") as? String, !label.isEmpty {
-                        texts.append(label)
+                    let sel = Selector(("accessibilityLabel"))
+                    if object.responds(to: sel),
+                       let raw = object.perform(sel)?.takeUnretainedValue() as? String,
+                       !raw.isEmpty {
+                        texts.append(raw)
                     }
                 }
             }
