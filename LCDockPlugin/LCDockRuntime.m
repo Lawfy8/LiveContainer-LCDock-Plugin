@@ -83,7 +83,7 @@ void LCDockLaunchMultitaskGuest(NSString *displayName) {
         return;
     }
     void (^completion)(NSNumber *, NSError *) = ^(NSNumber *pid, NSError *error) {
-        LCDockNSLog(@"[LCDock] relaunch completion pid=%@ error=%@", pid, error);
+        LCDockNSLog([NSString stringWithFormat:@"[LCDock] relaunch completion pid=%@ error=%@", pid, error]);
     };
     ((void (*)(id, SEL, NSString *, id))objc_msgSend)((id)utils, sel, displayName, completion);
 }
