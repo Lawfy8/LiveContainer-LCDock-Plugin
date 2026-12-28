@@ -17,6 +17,12 @@ jobs:
           xcode-version: '27.2'
       - name: Build LCDock.dylib
         run: bash build-plugin.sh dist/LCDock.dylib
+      - name: Ad-hoc sign LCDock.dylib
+        run: |
+          set -euo pipefail
+          codesign --force --sign - --timestamp=none dist/LCDock.dylib
+          codesign --verify --verbose=2 dist/LCDock.dylib
+          codesign -dv --verbose=4 dist/LCDock.dylib 2>&1 | head -20
       - name: Verify dylib architecture and entry
         run: |
           set -euo pipefail
