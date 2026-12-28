@@ -1,0 +1,32 @@
+name: Build LCDock Plugin dylib
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 27.2
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      - name: Build LCDock.dylib
+        run: bash build-plugin.sh dist/LCDock.dylib
+      - name: Verify dylib architecture and entry
+        run: |
+          set -euo pipefail
+          test -s dist/LCDock.dylib
+          test "$(xcrun lipo -archs dist/LCDock.dylib)" = "arm64"
+          xcrun nm -gU dist/LCDock.dylib | grep -q LCDockPluginStart
+      - name: Upload LCDock.dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: LCDock-dylib
+          path: dist/LCDock.dylib
+          if-no-files-found: error
+          retention-days: 30
