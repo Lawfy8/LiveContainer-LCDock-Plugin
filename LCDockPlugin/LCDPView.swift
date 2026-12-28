@@ -196,6 +196,12 @@ struct LCDPExpandedView: View {
         ZStack {
             LCDPSurfaceBackground(appearance: settings.appearance,
                                     cornerRadius: LCDPMetrics.cornerRadius)
+            if controller.items.isEmpty {
+                Text("暂无任务")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .padding(8)
+            } else {
             ScrollView(vertical ? Axis.Set.vertical : Axis.Set.horizontal, showsIndicators: false) {
                 if vertical {
                     VStack(spacing: LCDPMetrics.iconSpacing) {
@@ -212,6 +218,7 @@ struct LCDPExpandedView: View {
                     }
                     .padding(LCDPMetrics.contentPadding)
                 }
+            }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

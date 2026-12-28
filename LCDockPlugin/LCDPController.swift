@@ -102,6 +102,7 @@ final class LCDPController: NSObject, ObservableObject {
     }
 
     private func managerObject() -> AnyObject? {
+        if let shared = LCDockDockManagerShared() { return shared }
         guard let cls = managerClass() else { return nil }
         let sel = Selector(("shared"))
         guard (cls as AnyObject).responds(to: sel) else { return nil }
@@ -134,14 +135,19 @@ final class LCDPController: NSObject, ObservableObject {
 
     private func readSnapshots() -> [String: RunningSnapshot] {
         guard let manager = managerObject() else { return [:] }
-        let mirror = Mirror(reflecting: manager)
         var apps: [AnyObject] = []
-        if let appsChild = mirror.children.first(where: { ($0.label ?? "").contains("apps") }),
-           let found = extractArray(appsChild.value) {
-            apps = found
-        } else {
-            for child in mirror.children {
-                if let found = extractArray(child.value) { apps = found; break }
+        if let bridged = LCDockDockManagerApps(manager) {
+            apps = bridged.map { $0 as AnyObject }
+        }
+        if apps.isEmpty {
+            let mirror = Mirror(reflecting: manager)
+            if let appsChild = mirror.children.first(where: { ($0.label ?? "").contains("apps") }),
+               let found = extractArray(appsChild.value) {
+                apps = found
+            } else {
+                for child in mirror.children {
+                    if let found = extractArray(child.value) { apps = found; break }
+                }
             }
         }
         var result: [String: RunningSnapshot] = [:]
@@ -237,7 +243,6 @@ final class LCDPController: NSObject, ObservableObject {
     // MARK: - Actions
 
     func toggleExpanded() {
-        guard !items.isEmpty else { return }
         if !expanded && isSuppressedByPolicy { revealedWhileHidden = true }
         expanded.toggle()
     }
@@ -373,6 +378,50 @@ final class LCDPController: NSObject, ObservableObject {
         return hasPrimary && secondaryCount >= 1
     }
 
+    private func descendants(of controller: UIViewController) -> [UIViewController] {
+        var result: [UIViewController] = [controller]
+        for child in controller.children { result.append(contentsOf: descendants(of: child)) }
+        return result
+    }
+
+    private func isSettingsTabSelected() -> Bool {
+        guard !settingsPresented, let window = hostWindow, let root = window.rootViewController else { return false }
+        let settingsTitles: Set<String> = ["设置", "設定", "Settings"]
+        // SwiftUI TabView is backed by UITabBarController on iOS 16-18 and
+        // still exposes the selected tab item on newer liquid-glass tab bars.
+        for controller in descendants(of: root) {
+            if let tab = controller as? UITabBarController {
+                let title = tab.selectedViewController?.tabBarItem.title
+                    ?? tab.tabBar.selectedItem?.title ?? ""
+                if settingsTitles.contains(title) { return true }
+            }
+        }
+        var bars: [UITabBar] = []
+        func findBars(_ view: UIView) {
+            if let bar = view as? UITabBar { bars.append(bar) }
+            for sub in view.subviews { findBars(sub) }
+        }
+        findBars(root.view)
+        for bar in bars {
+            if let title = bar.selectedItem?.title, settingsTitles.contains(title) { return true }
+        }
+        // Fallback for custom tab bars (e.g. 3.8.18 add-on tabs) that draw
+        // SwiftUI buttons instead of a UITabBar: inspect selected accessibility
+        // traits and visible settings labels.
+        var selectedTitles: [String] = []
+        func findSelected(_ view: UIView, depth: Int = 0) {
+            guard depth < 20 else { return }
+            if view.isAccessibilityElement, view.accessibilityTraits.contains(.selected),
+               let label = view.accessibilityLabel, !label.isEmpty {
+                selectedTitles.append(label)
+            }
+            for sub in view.subviews { findSelected(sub, depth: depth + 1) }
+        }
+        findSelected(root.view)
+        if selectedTitles.contains(where: { settingsTitles.contains($0) }) { return true }
+        return isLCSettingsVisible()
+    }
+
     private func ensureEntryWindow() {
         guard entryWindow == nil, let scene = activeScene else { return }
         let window = UIWindow(windowScene: scene)
@@ -388,10 +437,8 @@ final class LCDPController: NSObject, ObservableObject {
     private func refreshSettingsEntry() {
         guard started, let scene = activeScene else { return }
         ensureEntryWindow()
-        // Always expose the entry while the LiveContainer host UI is in front.
-        // Older builds used a fragile SwiftUI-text heuristic that could hide
-        // the entry on newer LC versions (e.g. 3.8.18 dynamic TabView).
-        let visible = !settingsPresented && hostWindow != nil
+        // The entry belongs to LiveContainer's own Settings tab only.
+        let visible = isSettingsTabSelected()
         guard let entryWindow, let entryHost else { return }
         entryWindow.isHidden = !visible
         guard visible else { return }
@@ -437,7 +484,7 @@ final class LCDPController: NSObject, ObservableObject {
     }
 
     private var isSuppressed: Bool {
-        if !settings.enabled || items.isEmpty { return true }
+        if !settings.enabled { return true }
         if revealedWhileHidden { return false }
         if LCDockSharedDefaults()?.integer(forKey: "LCMultitaskMode") == 1 { return true }
         return isSuppressedByPolicy

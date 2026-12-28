@@ -16,7 +16,7 @@ struct LCDPEntryButton: View {
                     .font(.system(size: 16, weight: .medium))
                     .foregroundColor(.primary)
                 Spacer(minLength: 4)
-                Text(controller.items.isEmpty ? "已加载" : "\(controller.items.count) 个任务")
+                Text("已加载 · \(controller.items.count) 任务")
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
                 Image(systemName: "chevron.right")

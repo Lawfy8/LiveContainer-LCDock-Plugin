@@ -20,6 +20,23 @@ Class LCDockFindClassContaining(NSString *part) {
     return found;
 }
 
+id LCDockDockManagerShared(void) {
+    Class cls = LCDockFindClassContaining(@"MultitaskDockManager");
+    SEL sel = NSSelectorFromString(@"shared");
+    if (!cls || !class_getClassMethod(cls, sel)) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)((id)cls, sel);
+}
+
+NSArray *LCDockDockManagerApps(id manager) {
+    if (!manager) return nil;
+    @try {
+        id value = [manager valueForKey:@"apps"];
+        if ([value isKindOfClass:NSArray.class]) return value;
+    } @catch (__unused NSException *exception) {
+    }
+    return nil;
+}
+
 static id LCDockSend0(id target, NSString *selectorName) {
     SEL sel = NSSelectorFromString(selectorName);
     if (!target || ![target respondsToSelector:sel]) return nil;
