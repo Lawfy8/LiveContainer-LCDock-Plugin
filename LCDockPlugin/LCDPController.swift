@@ -388,15 +388,18 @@ final class LCDPController: NSObject, ObservableObject {
     private func refreshSettingsEntry() {
         guard started, let scene = activeScene else { return }
         ensureEntryWindow()
-        let visible = isLCSettingsVisible()
+        // Always expose the entry while the LiveContainer host UI is in front.
+        // Older builds used a fragile SwiftUI-text heuristic that could hide
+        // the entry on newer LC versions (e.g. 3.8.18 dynamic TabView).
+        let visible = !settingsPresented && hostWindow != nil
         guard let entryWindow, let entryHost else { return }
         entryWindow.isHidden = !visible
         guard visible else { return }
         let screen = scene.screen.bounds
-        let size = CGSize(width: min(286, screen.width - 32), height: 54)
+        let size = CGSize(width: min(286, screen.width - 32), height: 50)
         let safeBottom = hostWindow?.safeAreaInsets.bottom ?? 0
         let frame = CGRect(x: (screen.width - size.width) / 2,
-                           y: screen.height - safeBottom - size.height - 16,
+                           y: screen.height - safeBottom - size.height - 92,
                            width: size.width, height: size.height)
         entryWindow.frame = frame
         entryHost.view.frame = CGRect(origin: .zero, size: size)

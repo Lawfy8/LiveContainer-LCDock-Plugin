@@ -3,8 +3,8 @@
 `LCDock.dylib` 是注入 LiveContainer 宿主的独立插件，不修改、不重打包 LiveContainer 本体。
 
 - GitHub：`https://github.com/Lawfy8/LiveContainer-LCDock-Plugin`
-- 构建记录：`https://github.com/Lawfy8/LiveContainer-LCDock-Plugin/actions/runs/52238319537`（xcode-27 / Xcode 27.2，含 ad-hoc 签名验证，全部成功）
-- 产物：`dist/LCDock.dylib`，1,044,224 字节，arm64，`install_name=@rpath/LCDock.dylib`，**已在 CI 中 ad-hoc 签名**（LC_CODE_SIGNATURE offset `0xFE5F0`，size 2320，SHA-256 `afdaa133af04881ebf8fb1813277de1f03ed123c5353aaac067db0fdba5a1b72`）。
+- 构建记录：`https://github.com/Lawfy8/LiveContainer-LCDock-Plugin/actions/runs/52243070056`（xcode-27 / Xcode 27.2，含 ad-hoc 签名验证，全部成功）
+- 产物：`dist/LCDock.dylib`，1,044,512 字节，arm64，`install_name=@rpath/LCDock.dylib`，**已在 CI 中 ad-hoc 签名**（LC_CODE_SIGNATURE offset `0xFE650`，size 2320，SHA-256 `caa0b3cc09ccf6f672ed64a97ceb0e58a8cfa178a3a33903ea2182773895d3ae`）。
 
 - 仅当进程是 `com.kdt.livecontainer` 宿主时启用；Guest 中不加载。
 - 设置入口只出现在 LiveContainer 主界面的「设置」标签页底部：`Dock 与星点`。
