@@ -1,5 +1,24 @@
 #import "LCDockPlugin-Bridging.h"
 #import <objc/message.h>
+#import <objc/runtime.h>
+
+Class LCDockFindClassContaining(NSString *part) {
+    if (part.length == 0) return nil;
+    int count = objc_getClassList(NULL, 0);
+    if (count <= 0) return nil;
+    Class *classes = (Class *)malloc(sizeof(Class) * (size_t)count);
+    if (!classes) return nil;
+    count = objc_getClassList(classes, count);
+    Class found = nil;
+    for (int i = 0; i < count; i++) {
+        const char *name = class_getName(classes[i]);
+        if (!name) continue;
+        NSString *string = [NSString stringWithUTF8String:name];
+        if ([string containsString:part]) { found = classes[i]; break; }
+    }
+    free(classes);
+    return found;
+}
 
 static id LCDockSend0(id target, NSString *selectorName) {
     SEL sel = NSSelectorFromString(selectorName);
@@ -13,14 +32,25 @@ NSUserDefaults *LCDockSharedDefaults(void) {
 }
 
 BOOL LCDockIsHostProcess(void) {
-    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.kdt.livecontainer"]) return NO;
+    // Version-independent host detection: a guest has lcGuestAppId, or is
+    // running inside the LiveProcess extension; the host's main bundle is
+    // lcMainBundle. Do not pin a specific LiveContainer version or module name.
     SEL guest = NSSelectorFromString(@"lcGuestAppId");
     if ([NSUserDefaults respondsToSelector:guest]) {
         id value = ((id (*)(id, SEL))objc_msgSend)(NSUserDefaults.class, guest);
         if (value != nil) return NO;
     }
-    return NSClassFromString(@"LiveContainerSwiftUI.MultitaskDockManager") != nil ||
-           NSClassFromString(@"_TtC20LiveContainerSwiftUI20MultitaskDockManager") != nil;
+    SEL live = NSSelectorFromString(@"isLiveProcess");
+    if ([NSUserDefaults respondsToSelector:live]) {
+        if (((BOOL (*)(id, SEL))objc_msgSend)(NSUserDefaults.class, live)) return NO;
+    }
+    SEL mainBundleSel = NSSelectorFromString(@"lcMainBundle");
+    if ([NSUserDefaults respondsToSelector:mainBundleSel]) {
+        NSBundle *lcBundle = ((id (*)(id, SEL))objc_msgSend)(NSUserDefaults.class, mainBundleSel);
+        if ([lcBundle isKindOfClass:NSBundle.class] &&
+            ![lcBundle.bundlePath isEqualToString:NSBundle.mainBundle.bundlePath]) return NO;
+    }
+    return LCDockFindClassContaining(@"MultitaskDockManager") != nil;
 }
 
 static UIWindowScene *LCDockActiveScene(void) {
@@ -76,7 +106,7 @@ void LCDockDismissPresentedController(void) {
 }
 
 void LCDockLaunchMultitaskGuest(NSString *displayName) {
-    Class utils = NSClassFromString(@"LCUtils") ?: NSClassFromString(@"LiveContainerSwiftUI.LCUtils");
+    Class utils = NSClassFromString(@"LCUtils") ?: LCDockFindClassContaining(@"LCUtils");
     SEL sel = NSSelectorFromString(@"launchMultitaskGuestApp:completionHandler:");
     if (!utils || ![utils respondsToSelector:sel]) {
         LCDockNSLog(@"[LCDock] LCUtils.launchMultitaskGuestApp unavailable");

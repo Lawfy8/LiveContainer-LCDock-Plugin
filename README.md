@@ -13,7 +13,9 @@
 ## 安装
 
 1. 在 LiveContainer 设置里连点版本号 5 次，打开隐藏的开发者选项，启用「Load Tweaks to LiveContainer Itself / 向 LiveContainer 加载模块」（`LCLoadTweaksToSelf`）。
-2. 将 `LCDock.dylib` 放到 LiveContainer 的**私有全局** `Documents/Tweaks` 目录（不是只放在某个 Guest 的命名文件夹）。
+2. 按 LiveContainer 版本放到宿主实际扫描的目录：
+   - **3.8.16 及更早**：`Documents/Tweaks/` 根目录。
+   - **3.8.18 及更新（含本用户截图版本）**：`Documents/Tweaks/UIAddOns/`（若存在且启用）或 `Documents/Tweaks/global/`。3.8.18 的宿主 TweakLoader 不再扫描 `Tweaks` 根目录里的散装 dylib。
 3. 先直接使用已签名的 `LCDock.dylib`，不要再手动改签名；若 LC 仍要求 LC 证书签名，再用 Tweaks 页面的签名操作覆盖签名。
 4. 完全退出并重新打开 LiveContainer。
 5. 进入 LiveContainer → 设置，页面底部会出现「Dock 与星点」插件入口；点击打开设置。
@@ -29,3 +31,4 @@
 - GitHub Actions `Build LCDock Plugin dylib` 全部步骤成功：ObjC shim 与 Swift 插件源码已由 Xcode 27.2 编译为 arm64 Mach-O dylib。
 - 导出入口 `LCDockPluginStart` 存在；二进制含 `LCDPController`、`box.dock.recent.v1`、`lcdock.plugin.entry`、`LCDockSharedDefaults`、`LCDockIsHostProcess`。
 - 尚未在 iPhone 真机安装运行验证；宿主对象读取、设置入口识别、图标缓存与重启用的是运行时反射/ObjC 接口，需要真机反馈后继续微调。
+- 版本适配：宿主判定不绑定具体版本或 bundle id；通过 `objc_getClassList` 查找任意模块名里的 `MultitaskDockManager` / `LCUtils`，并用 `lcGuestAppId`、`isLiveProcess`、`lcMainBundle` 区分宿主与 Guest。已按 3.8.16 与 3.8.18 源码差异更新。

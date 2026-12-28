@@ -7,6 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 NSUserDefaults * _Nullable LCDockSharedDefaults(void);
 /// True only in the LiveContainer host process, never in a guest app.
 BOOL LCDockIsHostProcess(void);
+Class _Nullable LCDockFindClassContaining(NSString *part);
 /// Present a UIKit controller from the currently visible LC controller.
 void LCDockPresentController(UIViewController *controller);
 /// Dismiss the currently presented controller.

@@ -93,9 +93,9 @@ final class LCDPController: NSObject, ObservableObject {
     // MARK: - Runtime reflection
 
     private func managerClass() -> AnyClass? {
+        if let cls = LCDockFindClassContaining("MultitaskDockManager") { return cls }
         for name in ["LiveContainerSwiftUI.MultitaskDockManager",
-                     "_TtC20LiveContainerSwiftUI20MultitaskDockManager",
-                     "MultitaskDockManager"] {
+                     "_TtC20LiveContainerSwiftUI20MultitaskDockManager"] {
             if let cls = NSClassFromString(name) { return cls }
         }
         return nil
